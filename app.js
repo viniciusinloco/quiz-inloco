@@ -18,14 +18,11 @@ const SEC=20,PFX='inloco-quiz-';
 const app=document.getElementById('app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-const avi=a=>`<span class="av">${esc(AVS.includes(a)?a:'🐷')}</span>`;
+const avi=a=>`<span class="av"><b>${esc(AVS.includes(a)?a:'🐷')}</b></span>`;
 const opts=q=>q.o.map((t,k)=>[t,k]).filter(x=>String(x[0]).trim());
 const base=location.origin+location.pathname;
 const room=location.hash.replace('#','').replace(/[^0-9]/g,'');
 const isHost=!room;
-
-// fundo
-document.getElementById('bgfx').innerHTML=Array.from({length:12},(_,i)=>`<span style="left:${(i*83)%100}%;animation-delay:-${i*1.7}s;animation-duration:${14+i%5*3}s">${'▲◆●■'[i%4]}</span>`).join('');
 
 // ---------- som ----------
 let ac,master,mt=null,step=0,nextT=0,bpm=112,musicOn=false,track=null,cur=null;
@@ -56,153 +53,208 @@ function synth(kind){bpm=kind==='game'?150:112;nextT=ac.currentTime+.05;mt=setIn
 function pick(kind){let id=MS[kind];if(kind==='game'&&id==='variar'){const g=TR.filter(t=>t.k==='game');id=g[gi++%g.length].id}return id}
 function playMusic(kind){track=kind;if(!musicOn)return;audio();stopAll();const id=pick(kind);
  if(id==='trilha'||!TR.some(t=>t.id===id))return synth(kind);
- const a=new Audio(''+id+'.mp3');a.loop=true;a.volume=kind==='game'?.7:.8;cur=a;a.play().catch(()=>{if(cur===a){cur=null;synth(kind)}})}
-function preview(id){musicOn=false;stopAll();audio();const a=new Audio(''+id+'.mp3');cur=a;a.play().catch(()=>{});setTimeout(()=>{if(cur===a){a.pause();cur=null}},12000);const b=document.getElementById('mus');if(b)b.textContent='🔈 Ligar música'}
-function setMusic(on){musicOn=on;if(on)playMusic(track||'lobby');else stopAll();const b=document.getElementById('mus');if(b)b.textContent=on?'🔊 Música ligada':'🔈 Ligar música'}
+ const a=new Audio(id+'.mp3');a.loop=true;a.volume=kind==='game'?.65:.8;cur=a;a.play().catch(()=>{if(cur===a){cur=null;synth(kind)}})}
+function duck(v){if(cur)cur.volume=v}
+function musBtn(){const b=document.getElementById('mus');if(b)b.textContent=musicOn?'🔊 Música':'🔈 Música'}
+function preview(id){stopAll();audio();if(id==='trilha'){synth('lobby');setTimeout(()=>{if(!musicOn)stopAll();else playMusic(track||'lobby')},8000);return}
+ const a=new Audio(id+'.mp3');cur=a;a.play().catch(()=>{});setTimeout(()=>{if(cur===a){a.pause();cur=null;if(musicOn)playMusic(track||'lobby')}},10000)}
+function setMusic(on){musicOn=on;if(on)playMusic(track||'lobby');else stopAll();musBtn()}
+function noise(t,dur,f1,f2,v=.3,type='bandpass'){const len=ac.sampleRate*dur,b=ac.createBuffer(1,len,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()*2-1;
+ const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=b;f.type=type;f.frequency.setValueAtTime(f1,t);f.frequency.exponentialRampToValueAtTime(f2,t+dur);f.Q.value=1.2;
+ g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(v,t+dur*.3);g.gain.exponentialRampToValueAtTime(.001,t+dur);s.connect(f);f.connect(g);g.connect(master);s.start(t)}
 function sfx(k){if(!ac)return;const t=ac.currentTime;
  if(k==='tick')tone(1200,t,.06,'square',.08);
- if(k==='rev')[60,64,67,72].forEach((n,i)=>tone(mf(n),t+i*.09,.35,'triangle',.25));
+ if(k==='beep')tone(880,t,.12,'square',.12);
+ if(k==='go')[72,79,84].forEach((n,i)=>tone(mf(n),t+i*.06,.25,'square',.12));
+ if(k==='rev'){noise(t,.5,400,4000,.25);[60,64,67,72].forEach((n,i)=>tone(mf(n),t+.1+i*.08,.35,'triangle',.25))}
  if(k==='ok')[72,76,79,84].forEach((n,i)=>tone(mf(n),t+i*.08,.3,'square',.12));
  if(k==='bad'){tone(160,t,.45,'sawtooth',.15);tone(120,t+.2,.5,'sawtooth',.15)}
- if(k==='win')[60,64,67,72,67,72,76,79].forEach((n,i)=>tone(mf(n),t+i*.13,.4,'triangle',.22))}
-function confetti(n=120){if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;for(let i=0;i<n;i++){const c=document.createElement('i');c.className='conf';c.style.left=Math.random()*100+'vw';c.style.background=['#e21b3c','#1368ce','#d89e00','#26890c','#fff','#ffd400'][i%6];c.style.animationDelay=Math.random()*1.2+'s';c.style.animationDuration=2.2+Math.random()*1.6+'s';document.body.appendChild(c);setTimeout(()=>c.remove(),5200)}}
+ if(k==='win')[60,64,67,72,67,72,76,79,84].forEach((n,i)=>tone(mf(n),t+i*.13,.4,'triangle',.22));
+ if(k==='whoosh')noise(t,.6,300,3000,.35);
+ if(k==='rumble'){noise(t,2.6,60,240,.5,'lowpass');tone(45,t,2.6,'sine',.35)}
+ if(k==='splash')noise(t,1.2,2500,300,.45);
+ if(k==='ignite'){noise(t,.8,800,200,.3,'lowpass');tone(mf(48),t,.6,'sawtooth',.06)}
+ if(k==='hit'){kick(t);[60,67,72,76].forEach(n=>tone(mf(n),t,.7,'sawtooth',.06))}
+ if(k==='join')[76,83].forEach((n,i)=>tone(mf(n),t+i*.07,.15,'square',.08));
+ if(k==='drum'){for(let i=0;i<14;i++){kick(t+i*.09)}}
+}
+function confetti(n=120){if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;for(let i=0;i<n;i++){const c=document.createElement('i');c.className='conf';c.style.left=Math.random()*100+'vw';c.style.background=['#3DCF73','#0489C8','#f0a500','#e0303f','#fff'][i%5];c.style.animationDelay=Math.random()*1.2+'s';c.style.animationDuration=2.2+Math.random()*1.6+'s';document.body.appendChild(c);setTimeout(()=>c.remove(),5200)}}
+function flash(){const f=document.createElement('div');f.className='flash';document.body.appendChild(f);setTimeout(()=>f.remove(),600)}
+function toast(t){document.querySelectorAll('.toast').forEach(x=>x.remove());const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),3200)}
+function shake(){app.classList.remove('shake');void app.offsetWidth;app.classList.add('shake')}
+function countUp(el,to){const from=+el.dataset.from||0,t0=performance.now();(function f(n){const k=Math.min(1,(n-t0)/900);el.textContent=Math.round(from+(to-from)*(1-(1-k)**3));if(k<1)requestAnimationFrame(f)})(t0)}
+// estrelas
+document.getElementById('stars').innerHTML=Array.from({length:90},()=>`<i style="left:${Math.random()*100}%;top:${Math.random()*100}%;animation-delay:-${(Math.random()*3).toFixed(2)}s;opacity:${(.3+Math.random()*.7).toFixed(2)}"></i>`).join('');
+let NM=Object.assign({t:'Quiz de Fim de Ano',s:'Confraternização inLoco 2026'},ls.get('quiz-titulo',{}));
+const LOGO='<img class="logo-s" src="logo-inloco.svg" alt="inLoco">';
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
 // =============== APRESENTADOR ===============
 if(isHost){
  let Q=ls.get('quiz-perguntas',null)||JSON.parse(JSON.stringify(DEF));
  const pin=ls.get('quiz-pin',null)||String(100000+Math.floor(Math.random()*900000));ls.set('quiz-pin',pin);
  const LINK=base+'#'+pin;
- let screen='prep',G={ph:'lobby',q:-1,t:0},P={},peer=null,peerOk=false;
+ let screen='boot',G={ph:'lobby',q:-1,t:0},P={},peer=null,peerOk=false,last='';
  const saveQ=()=>ls.set('quiz-perguntas',Q);
- const players=()=>Object.values(P).filter(p=>!p.gone);
+ const players=()=>Object.values(P);
  const score=p=>Object.values(p.p||{}).reduce((s,x)=>s+x,0);
  const ranking=()=>players().map(p=>({...p,s:score(p)})).sort((a,b)=>b.s-a.s);
  const answered=()=>players().filter(p=>p.a[G.q]!=null).length;
- const left=()=>Math.max(0,Math.ceil(SEC-(Date.now()-G.t)/1000));
- const musicBtn=()=>`<button class="ghost" id="mus">${musicOn?'🔊 Música ligada':'🔈 Ligar música'}</button>`;
+ const left=()=>Math.max(0,Math.min(SEC,Math.ceil(SEC-(Date.now()-G.t)/1000)));
+ const hud=(l,r='')=>`<div class="hud"><div class="r">${LOGO}${l}</div><div class="r">${r}<button class="btn ghost sm" id="mus">${musicOn?'🔊 Música':'🔈 Música'}</button></div></div>`;
 
  function startPeer(){
   if(peer)return;
   peer=new Peer(PFX+pin);
-  peer.on('open',()=>{peerOk=true;draw()});
-  peer.on('error',e=>{if(e.type==='unavailable-id'){peer.destroy();peer=null;ls.set('quiz-pin',null);location.reload()}else{console.log(e);document.getElementById('net')&&(document.getElementById('net').textContent='Problema de conexão, tentando de novo…');setTimeout(()=>{if(peer&&peer.disconnected)peer.reconnect()},2000)}});
-  peer.on('disconnected',()=>setTimeout(()=>peer&&peer.reconnect(),1500));
+  peer.on('open',()=>{peerOk=true;patch()});
+  peer.on('error',e=>{if(e.type==='unavailable-id'){peer.destroy();peer=null;ls.set('quiz-pin',null);toast('Gerando um novo PIN…');setTimeout(()=>location.reload(),1200)}else{peerOk=false;patch();setTimeout(()=>{if(peer&&peer.disconnected)peer.reconnect()},2000)}});
+  peer.on('disconnected',()=>{peerOk=false;patch();setTimeout(()=>peer&&peer.reconnect(),1500)});
   peer.on('connection',c=>{
+   c.on('open',()=>{try{c.send({t:'info',title:NM.t,sub:NM.s})}catch(e){}});
    c.on('data',m=>{
     if(!m||typeof m!=='object')return;
-    if(m.t==='join'){const id=String(m.pid).slice(0,40);const name=String(m.name||'').trim().slice(0,24)||'Sem nome';
-     P[id]=Object.assign(P[id]||{a:{},p:{}},{id,name,av:AVS.includes(m.av)?m.av:'🐷',conn:c,gone:false});c.pid=id;send(id);draw()}
-    if(m.t==='ans'&&c.pid&&P[c.pid]&&G.ph==='q'&&m.q===G.q&&P[c.pid].a[G.q]==null){
+    if(m.t==='join'){const id=String(m.pid).slice(0,40);const name=String(m.name||'').trim().slice(0,24)||'Sem nome';const isNew=!P[id];
+     P[id]=Object.assign(P[id]||{a:{},p:{},st:0},{id,name,av:AVS.includes(m.av)?m.av:'🐷',conn:c});c.pid=id;send(id);if(isNew&&screen==='game'&&G.ph==='lobby')sfx('join');draw()}
+    if(m.t==='ans'&&c.pid&&P[c.pid]&&G.ph==='q'&&m.q===G.q&&Date.now()>=G.t&&P[c.pid].a[G.q]==null){
      const k=+m.k,q=Q[G.q],el=Date.now()-G.t,p=P[c.pid];p.a[G.q]=k;
-     p.p[G.q]=k===q.c?Math.round(500+500*Math.max(0,1-el/(SEC*1000))):0;send(c.pid);patch()}
+     if(k===q.c){p.st=(p.st||0)+1;p.p[G.q]=Math.round(500+500*Math.max(0,1-el/(SEC*1000)))+Math.min(500,(p.st-1)*100)}else{p.st=0;p.p[G.q]=0}
+     send(c.pid);patch()}
    });
-   c.on('close',()=>{if(c.pid&&P[c.pid]&&P[c.pid].conn===c&&G.ph==='lobby'){P[c.pid].gone=true;draw()}});
   });
  }
  function send(id){const p=P[id];if(!p||!p.conn||!p.conn.open)return;const q=Q[G.q],r=ranking(),pos=r.findIndex(x=>x.id===id)+1;
   const m={t:'st',ph:G.ph,q:G.q,total:Q.length,name:p.name,av:p.av,score:score(p),pos,n:r.length};
-  if(q&&G.ph!=='end'){m.title=q.q;m.opts=opts(q).map(x=>x[1]);m.left=left();m.mine=p.a[G.q];}
-  if(q&&(G.ph==='rev'||G.ph==='board')){m.ok=p.a[G.q]===q.c;m.pts=p.p[G.q]||0;m.answer=q.o[q.c]}
+  if(q&&G.ph!=='end'&&G.ph!=='lobby'){m.title=q.q;m.opts=opts(q).map(x=>x[1]);m.wait=Math.max(0,G.t-Date.now());m.left=left();m.mine=p.a[G.q];}
+  if(q&&(G.ph==='rev'||G.ph==='board')){m.ok=p.a[G.q]===q.c;m.pts=p.p[G.q]||0;m.answer=q.o[q.c];m.st=p.a[G.q]===q.c?p.st:0}
   try{p.conn.send(m)}catch(e){}}
  const sendAll=()=>Object.keys(P).forEach(send);
- function go(n){G=n;if(n.ph==='q')playMusic('game');if(n.ph==='lobby'||n.ph==='board')playMusic('lobby');if(n.ph==='end')playMusic('end');if(n.ph==='rev'&&cur)cur.volume=.35;draw(true);sendAll()}
+ let preTimer=null;
+ function go(n){const prev=G;G=n;
+  if(n.ph==='q'){playMusic('game');sfx('whoosh')}
+  if(n.ph==='lobby'||n.ph==='board')playMusic('lobby');
+  if(n.ph==='end'){stopAll();sfx('drum');setTimeout(()=>playMusic('end'),1500)}
+  if(n.ph==='rev'){duck(.3);sfx('rev');flash();shake()}
+  draw(true);sendAll();
+  clearTimeout(preTimer);
+  if(n.ph==='q'){[3,2,1].forEach((x,i)=>setTimeout(()=>{if(G===n)sfx('beep')},(G.t-Date.now())-3000+i*1000));preTimer=setTimeout(()=>{if(G!==n)return;sfx('go');const w=document.querySelector('.qwrap');if(w)w.classList.remove('pre');document.querySelectorAll('.prebar,.prelbl').forEach(e=>e.remove());sendAll()},Math.max(0,G.t-Date.now()))}
+ }
 
- let last='';
  function draw(force){
   const key=screen+'|'+G.ph+'|'+G.q+'|'+(G.ph==='rev'?answered():'');
   if(key===last&&!force){patch();return}const changed=last.split('|').slice(0,3).join()!==key.split('|').slice(0,3).join();last=key;
+  document.body.classList.toggle('game',screen!=='boot'&&screen!=='intro');
+  if(screen==='boot'){document.body.classList.add('intro');app.innerHTML=`<div class="boot"><button id="boot">▶ CLIQUE PARA INICIAR</button></div>`;return}
+  if(screen==='intro'){app.innerHTML=`<div class="intro"><img src="logo-inloco.svg" alt="inLoco Solutions"><div class="slogan" id="slg"></div><h1 class="title outline">${esc(NM.t)}</h1>${NM.s?`<div class="subt">${esc(NM.s)}</div>`:''}<div class="press">CLIQUE PARA CONTINUAR</div></div>`;return}
   if(screen==='prep')return prep();
   if(screen==='edit')return editor();
   const q=Q[G.q];
-  if(G.ph==='lobby'){app.innerHTML=`<div class="top"><span class="pill">PIN do jogo: ${pin}</span><span><button class="ghost" id="back">Voltar</button> ${musicBtn()}</span></div><div class="lobby"><div class="join"><h3 style="font-size:28px">Entre pelo celular</h3><div class="qr" id="qr"></div><p style="margin:0">Aponte a câmera para o QR Code ou abra:</p><code>${esc(LINK)}</code><small id="net" style="color:#666">${peerOk?'Sala aberta, pode entrar':'Abrindo a sala…'}</small></div><div class="center"><h1 class="logo" style="font-size:clamp(36px,5vw,64px)">Que bicho é esse?</h1><h2 id="np" style="font-size:34px"></h2><div class="chips kick" id="pl"></div><button class="go" id="go">Começar!</button><small style="opacity:.8">Clique num nome para remover o jogador</small></div></div>`;
-   try{const qr=qrcode(0,'M');qr.addData(LINK);qr.make();document.getElementById('qr').innerHTML=qr.createSvgTag({cellSize:6,margin:2,scalable:true})}catch(e){document.getElementById('qr').textContent='(QR indisponível, use o link)'}
+  if(G.ph==='lobby'){app.innerHTML=hud(`<span class="tag">PIN <b>${pin}</b></span>`,`<button class="btn ghost sm" id="back">Voltar</button>`)+`<div class="lobby"><div class="panel join"><h3>Entre pelo celular</h3><div class="qr" id="qr"></div><div class="pin">${pin}</div><div class="url">${esc(LINK)}</div><div class="tag" id="net"></div></div><div class="room"><h1 class="outline">${esc(NM.t)}</h1>${NM.s?`<div class="sub">${esc(NM.s)}</div>`:''}<div class="cnt"><b id="np">0</b> JOGADORES NA SALA</div><div class="players" id="pl"></div><div class="foot"><button class="btn big" id="go">Começar!</button><span class="empty">Clique num nome para remover</span></div></div></div>`;
+   try{const qr=qrcode(0,'M');qr.addData(LINK);qr.make();document.getElementById('qr').innerHTML=qr.createSvgTag({cellSize:6,margin:1,scalable:true})}catch(e){document.getElementById('qr').textContent='QR indisponível, use o link'}
    return patch()}
-  if(G.ph==='end'){const r=ranking();app.innerHTML=`<div class="top"><span class="pill">Pódio</span>${musicBtn()}</div><div class="center"><h1 class="logo">Campeões!</h1><div class="pod">${r.slice(0,3).map((x,i)=>`<div class="p${i+1}"><span style="font-size:46px">${avi(x.av)}</span><br>${esc(x.name)}<small>${x.s} pts</small><i>${i+1}</i></div>`).join('')}</div><button class="ghost" id="reset">Jogar de novo</button></div>`;if(changed){sfx('win');setTimeout(()=>confetti(200),1300)}return}
+  if(G.ph==='end'){const r=ranking();app.innerHTML=hud(`<span class="tag">FIM DE JOGO</span>`,`<button class="btn ghost sm" id="reset">Jogar de novo</button>`)+`<div class="champ outline">${r[0]?'🏆 '+esc(r[0].name):'Fim de jogo'}</div><div class="pod">${r.slice(0,3).map((x,i)=>`<div class="p${i+1}">${avi(x.av)}<span>${esc(x.name)}</span><small>${x.s} PTS</small><i>${i+1}</i></div>`).join('')}</div>`;if(changed){setTimeout(()=>{sfx('win');confetti(220);flash()},2300)}return}
   const os=opts(q);
-  const head=`<div class="top"><span class="pill">Pergunta ${G.q+1} de ${Q.length}</span>${musicBtn()}</div><div class="term">${esc(q.q)}</div>`;
-  if(G.ph==='q'){app.innerHTML=head+`<div class="mid"><div class="ring" id="ring"><b id="tm"></b></div><button class="ghost" id="rev">Revelar agora</button><div class="cnt"><b id="cnt">0</b><small>respostas</small></div></div><div class="tiles">${os.map(([t,k])=>`<div class="tile c${k}">${SH[k]}<span>${esc(t)}</span></div>`).join('')}</div>`;return patch()}
+  const tiles=(cls='',mark)=>`<div class="tiles ${cls}">${os.map(([t,k])=>`<div class="tile c${k} ${mark?(k===q.c?'win':'dim'):''}">${SH[k]}<span>${esc(t)}</span></div>`).join('')}</div>`;
+  const tagQ=`<span class="tag">PERGUNTA <b>${G.q+1}/${Q.length}</b></span>`;
+  if(G.ph==='q'){const pre=Date.now()<G.t;app.innerHTML=hud(tagQ,`<button class="btn ghost sm" id="rev">Revelar agora</button>`)+`<div class="qwrap ${pre?'pre':''}"><div class="qcard">${esc(q.q)}</div>${pre?`<div class="prelbl">PREPARE-SE!</div><div class="prebar"><i style="animation-duration:${G.t-Date.now()}ms"></i></div>`:''}<div class="mid"><div class="ring" id="ring"><b id="tm">${SEC}</b></div><div class="answ"><b id="cnt">0</b>RESPOSTAS</div></div>${tiles()}</div>`;return patch()}
   if(G.ph==='rev'){const c={};os.forEach(([,k])=>c[k]=0);players().forEach(p=>{const a=p.a[G.q];if(a!=null&&a in c)c[a]++});const mx=Math.max(1,...Object.values(c));
-   app.innerHTML=head+`<div class="chart">${os.map(([,k])=>`<div class="col ${k===q.c?'':'no'}">${c[k]}<i class="c${k}" style="--h:${8+c[k]/mx*80}%">${SH[k]}</i></div>`).join('')}</div><div class="tiles">${os.map(([t,k])=>`<div class="tile c${k} ${k===q.c?'win':'dim'}">${SH[k]}<span>${esc(t)}</span></div>`).join('')}</div><div class="center" style="margin-top:20px">${q.e?`<div class="exp"><b>${esc(q.o[q.c])}.</b> ${esc(q.e)}</div>`:''}<button class="go" id="brd">Ver placar</button></div>`;if(changed){sfx('rev');confetti(60)}return}
-  if(G.ph==='board'){const r=ranking().slice(0,5);app.innerHTML=`<div class="top"><span class="pill">Placar após ${G.q+1} de ${Q.length}</span>${musicBtn()}</div><div class="center"><h1 class="logo" style="font-size:56px">Placar</h1><div class="board">${r.map((x,i)=>`<div style="animation-delay:${i*.12}s"><span style="display:flex;gap:12px;align-items:center">${avi(x.av)}${i+1}. ${esc(x.name)}</span><span>${x.s}</span></div>`).join('')||'<div>Ninguém jogou ainda</div>'}</div><button class="go" id="next">${G.q+1<Q.length?'Próxima pergunta':'Ver pódio'}</button></div>`}
+   app.innerHTML=hud(tagQ,`<button class="btn sm" id="brd">Ver placar ▸</button>`)+`<div class="qwrap"><div class="qcard" style="font-size:clamp(20px,2.4vw,34px);animation:none">${esc(q.q)}</div><div class="revrow"><div class="panel chart">${os.map(([,k])=>`<div class="colm ${k===q.c?'':'no'}">${c[k]}<i class="c${k}" style="--h:${6+c[k]/mx*80}%">${SH[k]}</i></div>`).join('')}</div><div class="panel exp"><div class="ok">✔ ${esc(q.o[q.c])}</div>${q.e?`<p>${esc(q.e)}</p>`:''}</div></div>${tiles('sm',1)}</div>`;if(changed)confetti(50);return}
+  if(G.ph==='board'){const r=ranking().slice(0,5);app.innerHTML=hud(`<span class="tag">PLACAR <b>${G.q+1}/${Q.length}</b></span>`,`<button class="btn sm" id="next">${G.q+1<Q.length?'Próxima pergunta ▸':'Ver o pódio ▸'}</button>`)+`<div class="board"><h1 class="outline">Placar</h1><div class="rows">${r.map((x,i)=>`<div class="rowp" style="animation-delay:${i*.1}s"><span class="pos">${i+1}º</span><span class="nm">${avi(x.av)}${esc(x.name)}</span><span class="sc" data-to="${x.s}" data-from="${x.s-(x.p[G.q]||0)}">${x.s-(x.p[G.q]||0)}</span></div>`).join('')||'<div class="empty">Ninguém jogou ainda</div>'}</div></div>`;
+   document.querySelectorAll('.sc').forEach((el,i)=>setTimeout(()=>countUp(el,+el.dataset.to),500+i*100))}
  }
  function prep(){
-  app.innerHTML=`<div class="top"><span class="pill">Modo apresentador</span>${musicBtn()}</div><div class="center"><h1 class="logo" style="font-size:clamp(34px,6vw,60px)">Antes de começar</h1><div class="steps">
-<div><b class="n">1</b><span>Confira as perguntas<p>${Q.length} perguntas prontas. Dá para editar, apagar ou criar as suas, sobre qualquer assunto.</p><button id="edit" style="margin-top:10px;background:#46178f;color:#fff">Editar perguntas</button></span></div>
-<div style="animation-delay:.1s"><b class="n">2</b><span>Escolha as músicas<p>Já vêm músicas livres para usar. Os sons de acerto, erro, contagem e vitória tocam sozinhos.</p><div class="mrow"><label class="msel"><b>Sala de espera e placar</b><select data-ms="lobby">${TR.filter(t=>t.k==='lobby').map(t=>`<option value="${t.id}" ${MS.lobby===t.id?'selected':''}>${t.n}</option>`).join('')}<option value="trilha" ${MS.lobby==='trilha'?'selected':''}>Trilha simples do jogo</option></select><button class="ghost sm" data-pv="lobby" aria-label="Ouvir">▶ Ouvir</button></label><label class="msel"><b>Durante as perguntas</b><select data-ms="game"><option value="variar" ${MS.game==='variar'?'selected':''}>Variar a cada pergunta</option>${TR.filter(t=>t.k==='game').map(t=>`<option value="${t.id}" ${MS.game===t.id?'selected':''}>${t.n}</option>`).join('')}<option value="trilha" ${MS.game==='trilha'?'selected':''}>Trilha simples do jogo</option></select><button class="ghost sm" data-pv="game" aria-label="Ouvir">▶ Ouvir</button></label><label class="msel"><b>Pódio</b><select data-ms="end">${TR.filter(t=>t.k==='end').map(t=>`<option value="${t.id}" ${MS.end===t.id?'selected':''}>${t.n}</option>`).join('')}<option value="trilha" ${MS.end==='trilha'?'selected':''}>Trilha simples do jogo</option></select><button class="ghost sm" data-pv="end" aria-label="Ouvir">▶ Ouvir</button></label></div></span></div>
-<div style="animation-delay:.2s"><b class="n">3</b><span>Compartilhe a tela no Teams com som<p>Em Compartilhar, ligue "Incluir áudio do computador" e escolha esta janela. Clique em "Ligar música" lá em cima para testar.</p></span></div>
-<div style="animation-delay:.3s"><b class="n">4</b><span>Abra a sala<p>Aparece um QR Code. O pessoal lê com o celular, escolhe um bichinho e um apelido. Ninguém precisa de conta.</p></span></div>
-</div><button class="go" id="open">Abrir a sala</button><small style="opacity:.75;max-width:760px">Músicas de OpenGameArt.org: ${TR.map(t=>esc(t.c)).join(' · ')}</small></div>`}
+  app.innerHTML=hud(`<span class="tag">MODO <b>APRESENTADOR</b></span>`)+`<div class="prep"><div class="panel"><h2>Antes de começar</h2><div class="steps">
+<div class="st"><span class="n">1</span><span><b>Revise as perguntas e as músicas</b><p>Ao lado. Tudo fica salvo neste navegador, então apresente neste mesmo computador.</p></span></div>
+<div class="st"><span class="n">2</span><span><b>Compartilhe a tela no Teams com som</b><p>Em Compartilhar, ligue "Incluir áudio do computador" e escolha esta janela. Deixe o navegador em tela cheia (F11).</p></span></div>
+<div class="st"><span class="n">3</span><span><b>Abra a sala</b><p>Aparece o QR Code. O pessoal lê com o celular, escolhe um bichinho e um apelido. Ninguém precisa de conta.</p></span></div>
+<div class="st"><span class="n">4</span><span><b>Não feche esta aba</b><p>É ela que comanda o jogo, do começo ao fim.</p></span></div>
+</div></div><div class="col"><div class="panel"><div class="lbl">NOME DO QUIZ</div><div class="names"><input id="nt" maxlength="40" value="${esc(NM.t)}" placeholder="Nome do quiz"><input id="ns" maxlength="50" value="${esc(NM.s)}" placeholder="Subtítulo (opcional)"></div></div><div class="panel"><div class="lbl">PERGUNTAS</div><div class="qcount"><strong>${Q.length}</strong><button class="btn ghost" id="edit">Editar perguntas</button></div></div>
+<div class="panel"><div class="lbl">MÚSICAS</div>${[['lobby','Sala de espera'],['game','Perguntas'],['end','Pódio']].map(([k,l])=>`<div class="msel"><span>${l}</span><select data-ms="${k}">${k==='game'?`<option value="variar" ${MS.game==='variar'?'selected':''}>Variar a cada pergunta</option>`:''}${TR.filter(t=>t.k===k).map(t=>`<option value="${t.id}" ${MS[k]===t.id?'selected':''}>${t.n}</option>`).join('')}<option value="trilha" ${MS[k]==='trilha'?'selected':''}>Trilha 8-bit do jogo</option></select><button class="btn ghost sm" data-pv="${k}">▶ Ouvir</button></div>`).join('')}</div></div></div>
+<div class="cta"><button class="btn big" id="open">Abrir a sala ▸</button></div><div class="credits">Músicas livres de OpenGameArt.org: ${TR.map(t=>esc(t.c)).join(' · ')}</div>`}
  function editor(){
-  app.innerHTML=`<div class="top"><span class="pill">Editar perguntas</span><span><button class="ghost" id="restore">Voltar às originais</button> <button id="done">Pronto</button></span></div><div class="ed" id="ed">${Q.map((q,i)=>`<div class="eq" data-i="${i}"><div class="eh"><b>Pergunta ${i+1}</b><span><button class="ghost sm" data-up="${i}" aria-label="Subir">↑</button><button class="ghost sm" data-del="${i}">Apagar</button></span></div>
+  app.innerHTML=hud(`<span class="tag">EDITAR <b>PERGUNTAS</b></span>`,`<button class="btn ghost sm" id="restore">Voltar às originais</button><button class="btn ghost sm" id="add">+ Nova pergunta</button><button class="btn sm" id="done">Pronto</button>`)+`<div class="ed">${Q.map((q,i)=>`<div class="panel eq" data-i="${i}"><div class="eh"><b>PERGUNTA ${i+1}</b><span><button class="btn ghost sm" data-up="${i}" aria-label="Subir">↑</button><button class="btn ghost sm" data-del="${i}">Apagar</button></span></div>
 <textarea data-f="q" rows="2" placeholder="Escreva a pergunta">${esc(q.q)}</textarea>
-${q.o.map((o,k)=>`<label class="eo c${k}">${SH[k]}<input data-f="o${k}" value="${esc(o)}" placeholder="${k<2?'Resposta':'Resposta (opcional)'}"><span class="rc"><input type="radio" name="c${i}" data-f="c" value="${k}" ${q.c===k?'checked':''}> certa</span></label>`).join('')}
-<textarea data-f="e" rows="2" placeholder="Curiosidade que aparece depois da resposta (opcional)">${esc(q.e)}</textarea></div>`).join('')}</div><div class="center" style="margin:20px 0"><button class="go" id="add">+ Nova pergunta</button></div>`}
+${q.o.map((o,k)=>`<div class="eo c${k}">${SH[k]}<input type="text" data-f="o${k}" value="${esc(o)}" placeholder="${k<2?'Resposta':'Resposta (opcional)'}"><label><input type="radio" name="c${i}" data-f="c" value="${k}" ${q.c===k?'checked':''}>certa</label></div>`).join('')}
+<textarea data-f="e" rows="2" placeholder="Curiosidade que aparece depois da resposta (opcional)">${esc(q.e)}</textarea></div>`).join('')}</div>`}
  function patch(){
   const pl=document.getElementById('pl');
-  if(pl){const ps=players();const sig=ps.map(p=>p.id+p.name).join();if(pl.dataset.sig!==sig){pl.dataset.sig=sig;pl.innerHTML=ps.map(p=>`<span data-id="${esc(p.id)}">${avi(p.av)}${esc(p.name)}</span>`).join('')}document.getElementById('np').textContent=ps.length+(ps.length===1?' jogador':' jogadores')}
+  if(pl){const ps=players();const sig=ps.map(p=>p.id+p.name+p.av).join();if(pl.dataset.sig!==sig){const had=new Set([...pl.children].map(c=>c.dataset.id));pl.dataset.sig=sig;
+    pl.innerHTML=ps.length?ps.map(p=>`<button class="pl" data-id="${esc(p.id)}" style="${had.has(p.id)?'animation:none':''}" title="Remover">${avi(p.av)}${esc(p.name)}</button>`).join(''):'<div class="empty">Aguardando o pessoal entrar…</div>'}
+   const np=document.getElementById('np');if(np)np.textContent=ps.length}
   const cn=document.getElementById('cnt');if(cn)cn.textContent=answered();
-  const net=document.getElementById('net');if(net&&peerOk)net.textContent='Sala aberta, pode entrar';
+  const net=document.getElementById('net');if(net)net.innerHTML=peerOk?'<b>●</b> SALA ABERTA':'ABRINDO A SALA…';
  }
  let lastLeft=-1;
- setInterval(()=>{if(screen!=='game'||G.ph!=='q')return;const l=left(),tm=document.getElementById('tm'),rg=document.getElementById('ring');
+ setInterval(()=>{if(screen!=='game'||G.ph!=='q'||Date.now()<G.t)return;const l=left(),tm=document.getElementById('tm'),rg=document.getElementById('ring');
   if(tm)tm.textContent=l;if(rg){rg.style.setProperty('--p',(l/SEC*100)+'%');rg.classList.toggle('hot',l<=5)}
   if(l!==lastLeft&&l<=5&&l>0)sfx('tick');lastLeft=l;
   if(l<=0||(players().length&&answered()>=players().length))go({...G,ph:'rev'})},250);
+ async function intro(){screen='intro';draw(true);document.body.classList.add('go');audio();
+  sfx('rumble');await sleep(2300);sfx('splash');await sleep(500);sfx('ignite');await sleep(400);musicOn=true;playMusic('lobby');
+  await sleep(700);const s='SAFETY FIRST, INNOVATION ALWAYS.',el=document.getElementById('slg');for(let i=0;el&&i<=s.length;i++){el.textContent=s.slice(0,i);if(i%2)sfx('tick');await sleep(28)}
+  await sleep(500);sfx('hit');shake()}
+ function toPrep(){if(screen!=='intro')return;sfx('whoosh');document.body.classList.remove('intro','go');screen='prep';draw(true)}
+ document.addEventListener('keydown',e=>{if(screen==='intro'&&(e.key===' '||e.key==='Enter')){e.preventDefault();toPrep()}});
  app.addEventListener('click',e=>{
-  const ch=e.target.closest('#pl span');if(ch){const p=P[ch.dataset.id];if(p){try{p.conn.send({t:'kick'})}catch(x){}delete P[ch.dataset.id];draw(true)}return}
+  if(screen==='intro'){if(!e.target.closest('button'))toPrep();return}
+  const ch=e.target.closest('.pl');if(ch){const p=P[ch.dataset.id];if(p){try{p.conn.send({t:'kick'})}catch(x){}delete P[ch.dataset.id];draw(true)}return}
   const b=e.target.closest('button');if(!b)return;audio();
+  if(b.id==='boot')return intro();
   if(b.id==='mus')return setMusic(!musicOn);
-  if(b.dataset.pv){const k=b.dataset.pv;let id=MS[k];if(id==='variar')id='pergunta-danca';if(id==='trilha'){musicOn=true;track=k;stopAll();synth(k);setTimeout(()=>{if(!cur)stopAll()},8000);return}return preview(id)}
+  if(b.dataset.pv){let id=MS[b.dataset.pv];if(id==='variar')id='pergunta-danca';return preview(id)}
   if(b.id==='edit'){screen='edit';return draw(true)}
   if(b.id==='done'){Q=Q.filter(q=>q.q.trim()&&opts(q).length>=2);Q.forEach(q=>{if(!String(q.o[q.c]||'').trim())q.c=opts(q)[0][1]});saveQ();screen='prep';return draw(true)}
-  if(b.id==='restore'){Q=JSON.parse(JSON.stringify(DEF));saveQ();return draw(true)}
-  if(b.id==='add'){Q.push({q:'',o:['','','',''],c:0,e:''});saveQ();draw(true);const t=document.querySelectorAll('.eq textarea[data-f=q]');t[t.length-1].focus();return}
+  if(b.id==='restore'){Q=JSON.parse(JSON.stringify(DEF));saveQ();toast('Perguntas originais de volta');return draw(true)}
+  if(b.id==='add'){Q.push({q:'',o:['','','',''],c:0,e:''});saveQ();draw(true);const t=document.querySelectorAll('.eq textarea[data-f=q]');t[t.length-1].scrollIntoView({behavior:'smooth',block:'center'});t[t.length-1].focus();return}
   if(b.dataset.del!=null){Q.splice(+b.dataset.del,1);saveQ();return draw(true)}
   if(b.dataset.up!=null){const i=+b.dataset.up;if(i>0){[Q[i-1],Q[i]]=[Q[i],Q[i-1]];saveQ();draw(true)}return}
-  if(b.id==='open'){if(!Q.length){alertBox('Crie pelo menos uma pergunta.');return}screen='game';startPeer();if(!musicOn)setMusic(true);go({ph:'lobby',q:-1,t:0});return}
+  if(b.id==='open'){if(!Q.length)return toast('Crie pelo menos uma pergunta');screen='game';sfx('whoosh');startPeer();if(!musicOn)setMusic(true);go({ph:'lobby',q:-1,t:0});return}
   if(b.id==='back'){screen='prep';return draw(true)}
-  if(b.id==='go'){if(!players().length)return;go({ph:'q',q:0,t:Date.now()})}
+  if(b.id==='go'){if(!players().length)return toast('Espere pelo menos uma pessoa entrar');go({ph:'q',q:0,t:Date.now()+3600})}
   if(b.id==='rev')go({...G,ph:'rev'});
   if(b.id==='brd')go({...G,ph:'board'});
-  if(b.id==='next')go(G.q+1<Q.length?{ph:'q',q:G.q+1,t:Date.now()}:{ph:'end',q:G.q,t:0});
-  if(b.id==='reset'){Object.values(P).forEach(p=>{p.a={};p.p={}});go({ph:'lobby',q:-1,t:0})}
+  if(b.id==='next')go(G.q+1<Q.length?{ph:'q',q:G.q+1,t:Date.now()+3600}:{ph:'end',q:G.q,t:0});
+  if(b.id==='reset'){Object.values(P).forEach(p=>{p.a={};p.p={};p.st=0});go({ph:'lobby',q:-1,t:0})}
  });
- function alertBox(t){const d=document.createElement('div');d.className='pill';d.style.cssText='position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:9';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),3000)}
- app.addEventListener('input',e=>{const el=e.target,box=el.closest('.eq');if(!box)return;const q=Q[+box.dataset.i],f=el.dataset.f;
+ app.addEventListener('input',e=>{const el=e.target;if(el.id==='nt'||el.id==='ns'){NM[el.id==='nt'?'t':'s']=el.value.trim();if(!NM.t)NM.t='Quiz';ls.set('quiz-titulo',NM);return}const box=el.closest('.eq');if(!box)return;const q=Q[+box.dataset.i],f=el.dataset.f;
   if(f==='q')q.q=el.value;else if(f==='e')q.e=el.value;else if(f==='c')q.c=+el.value;else if(f&&f[0]==='o')q.o[+f[1]]=el.value;saveQ()});
- app.addEventListener('change',e=>{const el=e.target;if(!el.dataset.ms)return;MS[el.dataset.ms]=el.value;ls.set('quiz-musicas',MS)});
- draw(true);
-
+ app.addEventListener('change',e=>{const el=e.target;if(!el.dataset.ms)return;MS[el.dataset.ms]=el.value;ls.set('quiz-musicas',MS);if(musicOn&&track===el.dataset.ms)playMusic(track)});
  window.addEventListener('beforeunload',e=>{if(screen==='game'&&G.ph!=='lobby'){e.preventDefault();e.returnValue=''}});
+ draw(true);
 }
 
 // =============== JOGADOR ===============
 else{
+ document.body.classList.add('player','game');
+ let GT={t:'Quiz',s:''};
  let pid=ls.get('quiz-pid',null);if(!pid){pid=Math.random().toString(36).slice(2,12);ls.set('quiz-pid',pid)}
- let name=ls.get('quiz-nome',''),av=ls.get('quiz-av',AVS[Math.floor(Math.random()*AVS.length)]),joined=false,S=null,conn=null,peer=null,recvAt=0,last='',status='Conectando à sala…';
+ let name=ls.get('quiz-nome',''),av=ls.get('quiz-av',AVS[Math.floor(Math.random()*AVS.length)]),joined=false,S=null,conn=null,peer=null,recvAt=0,last='',status='Conectando à sala…',retry=null;
  function connect(){
-  if(peer)peer.destroy();
+  clearTimeout(retry);if(peer)try{peer.destroy()}catch(e){}
   peer=new Peer();
   peer.on('open',()=>{conn=peer.connect(PFX+room,{reliable:true});
    conn.on('open',()=>{status='';if(joined)conn.send({t:'join',pid,name,av});draw(true)});
-   conn.on('data',m=>{if(m.t==='kick'){joined=false;S=null;status='Você saiu da sala. Pode entrar de novo.';return draw(true)}if(m.t==='st'){S=m;recvAt=Date.now();draw()}});
-   conn.on('close',()=>{status='Conexão perdida, reconectando…';draw(true);setTimeout(connect,2000)});
+   conn.on('data',m=>{if(m.t==='info'){GT={t:String(m.title||'Quiz').slice(0,40),s:String(m.sub||'').slice(0,50)};last='';draw(true);return}if(m.t==='kick'){joined=false;S=null;status='Você foi removido da sala. Pode entrar de novo.';return draw(true)}if(m.t==='st'){S=m;recvAt=Date.now();draw()}});
+   conn.on('close',()=>{status='Conexão perdida, reconectando…';draw(true);retry=setTimeout(connect,2000)});
   });
-  peer.on('error',e=>{status=e.type==='peer-unavailable'?'Sala não encontrada. Confira se o apresentador já abriu a sala.':'Problema de conexão, tentando de novo…';draw(true);setTimeout(connect,3000)});
+  peer.on('error',e=>{status=e.type==='peer-unavailable'?'Sala não encontrada. Confira se o apresentador já abriu a sala.':'Problema de conexão, tentando de novo…';draw(true);retry=setTimeout(connect,3000)});
  }
+ let preT=null;
  function draw(force){
-  const key=[joined,status,S&&S.ph,S&&S.q,S&&S.mine!=null].join('|');
+  const pre=S&&S.ph==='q'&&S.wait>0&&Date.now()-recvAt<S.wait;
+  const key=[joined,status,S&&S.ph,S&&S.q,S&&S.mine!=null,pre].join('|');
   if(key===last&&!force)return;const changed=!last||last.split('|').slice(2,4).join()!==key.split('|').slice(2,4).join();last=key;
-  if(!joined){app.innerHTML=`<div class="center"><h1 class="logo" style="font-size:44px">Que bicho é esse?</h1>${status?`<p class="pill">${esc(status)}</p>`:''}<p>Escolha seu bichinho</p><div class="avs">${AVS.map(a=>`<button type="button" data-av="${a}" class="${a===av?'on':''}">${a}</button>`).join('')}</div><form id="f" class="center" style="flex:none;gap:14px"><div class="namerow"><input id="nm" maxlength="24" value="${esc(name)}" placeholder="Seu apelido" autocomplete="off" required><button type="button" id="dice" aria-label="Sugerir apelido">🎲</button></div><button class="go">Entrar no jogo</button></form></div>`;return}
-  if(status||!S){app.innerHTML=`<div class="center"><h1 class="logo" style="font-size:40px">${esc(status||'Entrando…')}</h1><div class="spin"></div></div>`;return}
-  if(S.ph==='lobby'){app.innerHTML=`<div class="center"><h1 class="logo">Você está dentro!</h1><p class="pill" style="font-size:22px;display:flex;gap:10px;align-items:center">${avi(S.av)} ${esc(S.name)}</p><p>Procure seu nome na tela. O jogo já vai começar.</p><div class="spin"></div></div>`;return}
-  if(S.ph==='end'){app.innerHTML=`<div class="center"><h1 class="logo">${S.pos===1?'Campeão!':S.pos<=3?'No pódio!':'Fim de jogo'}</h1><p class="pill">Você ficou em ${S.pos}º lugar com ${S.score} pontos</p></div>`;if(changed&&S.pos<=3)confetti(150);return}
+  if(!joined){app.innerHTML=`<div class="pj"><img src="logo-inloco.svg" alt="inLoco"><h1 class="outline">${esc(GT.t)}</h1>${status?`<div class="tag">${esc(status)}</div>`:''}<p style="margin:0">Escolha seu bichinho</p><div class="avs">${AVS.map(a=>`<button type="button" data-av="${a}" class="${a===av?'on':''}">${a}</button>`).join('')}</div><form id="f" class="pj" style="padding:0;gap:14px;width:100%"><div class="namerow"><input id="nm" maxlength="24" value="${esc(name)}" placeholder="Seu apelido" autocomplete="off" required><button type="button" id="dice" aria-label="Sugerir apelido">🎲</button></div><button class="btn big">Entrar no jogo</button></form></div>`;return}
+  if(status||!S){app.innerHTML=`<div class="pj"><div class="spin"></div><h1 style="font-size:24px">${esc(status||'Entrando…')}</h1></div>`;return}
+  if(S.ph==='lobby'){app.innerHTML=`<div class="pj"><div class="bigav">${esc(S.av)}</div><h1 class="outline">Você está dentro!</h1><div class="tag"><b>${esc(S.name)}</b></div><p>Procure seu nome na tela. O jogo já vai começar.</p></div>`;return}
+  if(S.ph==='end'){app.innerHTML=`<div class="pj"><div class="bigav">${esc(S.av)}</div><h1>${S.pos===1?'CAMPEÃO!':S.pos<=3?'NO PÓDIO!':'FIM DE JOGO'}</h1><div class="tag">${S.pos}º LUGAR · <b>${S.score} PTS</b></div></div>`;if(changed&&S.pos<=3){audio();sfx('win');confetti(150)}return}
   if(S.ph==='q'){
-   if(S.mine!=null){app.innerHTML=`<div class="center"><h1 class="logo" style="font-size:44px">Resposta enviada!</h1><div class="spin"></div><p>Será que você acertou?</p></div>`;return}
-   app.innerHTML=`<div class="top"><span class="pill">${S.q+1}/${S.total}</span><span class="pill" id="tm"></span></div><p style="text-align:center;font-size:19px;margin:12px 0 0">${esc(S.title)}</p><div class="ptiles">${S.opts.map(k=>`<button class="c${k}" data-k="${k}" aria-label="Opção ${k+1}">${SH[k]}</button>`).join('')}</div>`;return}
-  if(S.ph==='rev'){app.innerHTML=`<div class="full ${S.ok?'ok':'bad'}"><h1>${S.mine==null?'Tempo esgotado!':S.ok?'Correto!':'Errou!'}</h1><div class="pts">+${S.pts}</div><p>A resposta era: ${esc(S.answer)}</p></div>`;if(changed){audio();sfx(S.ok?'ok':'bad');if(S.ok)confetti(80)}return}
-  if(S.ph==='board'){app.innerHTML=`<div class="center"><h1 class="logo" style="font-size:50px">${S.pos}º lugar</h1><p class="pill">${S.score} pontos</p><p>Olhe o placar na tela!</p></div>`}
+   if(pre){app.innerHTML=`<div class="pj"><div class="tag">PERGUNTA <b>${S.q+1}/${S.total}</b></div><p class="ptitle">${esc(S.title)}</p><div class="prelbl">PREPARE-SE!</div></div>`;clearTimeout(preT);preT=setTimeout(()=>draw(),S.wait-(Date.now()-recvAt)+30);return}
+   if(S.mine!=null){app.innerHTML=`<div class="pj"><div class="spin"></div><h1 style="font-size:28px">Resposta enviada!</h1><p>Será que você acertou?</p></div>`;return}
+   app.innerHTML=`<div class="hud"><span class="tag">${S.q+1}/${S.total}</span><span class="tag" id="tm"></span></div><p class="ptitle">${esc(S.title)}</p><div class="ptiles">${S.opts.map(k=>`<button class="c${k}" data-k="${k}" aria-label="Opção ${k+1}">${SH[k]}</button>`).join('')}</div>`;return}
+  if(S.ph==='rev'){app.innerHTML=`<div class="full ${S.ok?'ok':'bad'}"><h1>${S.mine==null?'TEMPO ESGOTADO!':S.ok?'CORRETO!':'ERROU!'}</h1><div class="pts">+${S.pts}</div>${S.st>1?`<div class="streak">🔥 SEQUÊNCIA DE ${S.st}!</div>`:''}<p>A resposta era: ${esc(S.answer)}</p></div>`;if(changed){audio();sfx(S.ok?'ok':'bad');if(S.ok)confetti(80)}return}
+  if(S.ph==='board'){app.innerHTML=`<div class="pj"><div class="bigav">${esc(S.av)}</div><h1>${S.pos}º lugar</h1><div class="tag"><b>${S.score} PTS</b></div><p>Olhe o placar na tela!</p></div>`}
  }
- setInterval(()=>{const tm=document.getElementById('tm');if(tm&&S)tm.textContent=Math.max(0,Math.ceil(S.left-(Date.now()-recvAt)/1000))},250);
+ setInterval(()=>{const tm=document.getElementById('tm');if(tm&&S){const el=Date.now()-recvAt-(S.wait||0);tm.textContent=Math.max(0,Math.ceil(S.left-Math.max(0,el)/1000))}},250);
  app.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;audio();
   if(b.dataset.av){av=b.dataset.av;document.querySelectorAll('.avs button').forEach(x=>x.classList.toggle('on',x===b));return}
   if(b.id==='dice'){document.getElementById('nm').value=NICKS[Math.floor(Math.random()*NICKS.length)];return}
