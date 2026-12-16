@@ -56,8 +56,8 @@ function synth(kind){bpm=kind==='game'?150:112;nextT=ac.currentTime+.05;mt=setIn
 function pick(kind){let id=MS[kind];if(kind==='game'&&id==='variar'){const g=TR.filter(t=>t.k==='game');id=g[gi++%g.length].id}return id}
 function playMusic(kind){track=kind;if(!musicOn)return;audio();stopAll();const id=pick(kind);
  if(id==='trilha'||!TR.some(t=>t.id===id))return synth(kind);
- const a=new Audio('musicas/'+id+'.mp3');a.loop=true;a.volume=kind==='game'?.7:.8;cur=a;a.play().catch(()=>{if(cur===a){cur=null;synth(kind)}})}
-function preview(id){musicOn=false;stopAll();audio();const a=new Audio('musicas/'+id+'.mp3');cur=a;a.play().catch(()=>{});setTimeout(()=>{if(cur===a){a.pause();cur=null}},12000);const b=document.getElementById('mus');if(b)b.textContent='🔈 Ligar música'}
+ const a=new Audio(''+id+'.mp3');a.loop=true;a.volume=kind==='game'?.7:.8;cur=a;a.play().catch(()=>{if(cur===a){cur=null;synth(kind)}})}
+function preview(id){musicOn=false;stopAll();audio();const a=new Audio(''+id+'.mp3');cur=a;a.play().catch(()=>{});setTimeout(()=>{if(cur===a){a.pause();cur=null}},12000);const b=document.getElementById('mus');if(b)b.textContent='🔈 Ligar música'}
 function setMusic(on){musicOn=on;if(on)playMusic(track||'lobby');else stopAll();const b=document.getElementById('mus');if(b)b.textContent=on?'🔊 Música ligada':'🔈 Ligar música'}
 function sfx(k){if(!ac)return;const t=ac.currentTime;
  if(k==='tick')tone(1200,t,.06,'square',.08);
