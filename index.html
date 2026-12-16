@@ -22,6 +22,13 @@ h1,h2,h3{font-weight:900;line-height:1.1;margin:0}
 #bg .s2{width:50vh;height:50vh;right:-14vh;bottom:-16vh;animation-direction:reverse}
 #bg .s3{width:18vh;height:18vh;right:18vw;top:8vh;border-radius:50%;background:rgba(255,255,255,.035)}
 @keyframes spin{to{transform:rotate(360deg)}}
+#fl{position:absolute;inset:0}
+#fl span{position:absolute;bottom:-20vh;color:rgba(255,255,255,.07);font-size:clamp(60px,10vh,120px);line-height:1;animation:flt linear infinite}
+@keyframes flt{from{transform:translateY(0) rotate(0)}to{transform:translateY(-140vh) rotate(360deg)}}
+.rank{background:rgba(0,0,0,.2);padding:10px 16px;border-radius:6px;font-weight:800}
+.rowp em{font-style:normal;font-size:.6em;font-weight:900;padding:3px 8px;border-radius:4px;margin-left:6px}
+.rowp em.up{background:#26890c;color:#fff}
+.rowp em.fire{background:#ff8a00;color:#fff}
 #app{position:relative;z-index:2;height:100dvh;display:flex;flex-direction:column;padding:clamp(14px,2.4vh,28px) clamp(16px,2.6vw,40px);gap:clamp(12px,2.2vh,24px)}
 body.player #app{height:auto;min-height:100dvh}
 .hud{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;flex:none}
@@ -227,7 +234,7 @@ body.player #app{height:auto;min-height:100dvh}
 </style>
 </head>
 <body>
-<div id="bg"><i class="s1"></i><i class="s2"></i><i class="s3"></i></div>
+<div id="bg"><i class="s1"></i><i class="s2"></i><i class="s3"></i><div id="fl"></div></div>
 <main id="app"></main>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>

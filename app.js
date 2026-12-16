@@ -86,6 +86,7 @@ function flash(){const f=document.createElement('div');f.className='flash';docum
 function toast(t){document.querySelectorAll('.toast').forEach(x=>x.remove());const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),3200)}
 function shake(){app.classList.remove('shake');void app.offsetWidth;app.classList.add('shake')}
 function countUp(el,to){const from=+el.dataset.from||0,t0=performance.now();(function f(n){const k=Math.min(1,(n-t0)/900);el.textContent=Math.round(from+(to-from)*(1-(1-k)**3));if(k<1)requestAnimationFrame(f)})(t0)}
+document.getElementById('fl').innerHTML=Array.from({length:14},(_,i)=>`<span style="left:${(i*71)%96}%;animation-duration:${18+(i%5)*5}s;animation-delay:-${(i*3.3).toFixed(1)}s">${'▲◆●■'[i%4]}</span>`).join('');
 let NM=Object.assign({t:'Quiz de Fim de Ano',s:'Confraternização inLoco 2026'},ls.get('quiz-titulo',{}));
 const LOGO='<img class="logo-s" src="logo-inloco.svg" alt="inLoco">';
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -128,7 +129,7 @@ if(isHost){
  function send(id){const p=P[id];if(!p||!p.conn||!p.conn.open)return;const q=Q[G.q],r=ranking(),pos=r.findIndex(x=>x.id===id)+1;
   const m={t:'st',ph:G.ph,q:G.q,total:Q.length,name:p.name,av:p.av,score:score(p),pos,n:r.length};
   if(q&&G.ph!=='end'&&G.ph!=='lobby'){m.title=q.q;m.opts=opts(q).map(x=>x[1]);m.wait=Math.max(0,G.t-Date.now());m.left=left();m.mine=p.a[G.q];}
-  if(q&&(G.ph==='rev'||G.ph==='board')){m.ok=p.a[G.q]===q.c;m.pts=p.p[G.q]||0;m.answer=q.o[q.c];m.st=p.a[G.q]===q.c?p.st:0}
+  if(q&&(G.ph==='rev'||G.ph==='board')){m.ok=p.a[G.q]===q.c;m.pts=p.p[G.q]||0;m.answer=q.o[q.c];m.st=p.a[G.q]===q.c?p.st:0;const ab=r[pos-2];if(ab){m.behind=ab.s-score(p);m.ahead=ab.name}}
   try{p.conn.send(m)}catch(e){}}
  const sendAll=()=>Object.keys(P).forEach(send);
  let preTimer=null;
@@ -158,10 +159,10 @@ if(isHost){
   const os=opts(q);
   const tiles=(cls='',mark)=>`<div class="tiles ${cls}">${os.map(([t,k])=>`<div class="tile c${k} ${mark?(k===q.c?'win':'dim'):''}">${SH[k]}<span>${esc(t)}</span></div>`).join('')}</div>`;
   const tagQ=`<span class="tag">${G.q+1} de ${Q.length}</span>`;
-  if(G.ph==='q'){const pre=Date.now()<G.t;app.innerHTML=hud(tagQ,`<button class="btn ghost sm" id="rev">Revelar agora</button>`)+`<div class="qwrap ${pre?'pre':''}"><div class="qcard">${esc(q.q)}</div>${pre?`<div class="cdwrap"><div class="prelbl">${G.q===0?'Vai começar!':'Prepare-se!'}</div><div class="cd"><b id="cdn">${Math.ceil((G.t-Date.now())/1000)}</b></div></div><div class="prebar"><i style="animation-duration:${G.t-Date.now()}ms"></i></div>`:''}<div class="mid"><div class="ring" id="ring"><b id="tm">${SEC}</b></div><div class="logo-mid"><img src="logo-inloco.svg" alt=""></div><div class="answ"><b id="cnt">0</b>respostas</div></div>${tiles()}</div>`;return patch()}
+  if(G.ph==='q'){const pre=Date.now()<G.t;app.innerHTML=hud(tagQ)+`<div class="qwrap ${pre?'pre':''}"><div class="qcard">${esc(q.q)}</div>${pre?`<div class="cdwrap"><div class="prelbl">${G.q===0?'Vai começar!':'Prepare-se!'}</div><div class="cd"><b id="cdn">${Math.ceil((G.t-Date.now())/1000)}</b></div></div><div class="prebar"><i style="animation-duration:${G.t-Date.now()}ms"></i></div>`:''}<div class="mid"><div class="ring" id="ring"><b id="tm">${SEC}</b></div><div class="logo-mid"><img src="logo-inloco.svg" alt=""></div><div class="answ"><b id="cnt">0</b>respostas</div></div>${tiles()}</div>`;return patch()}
   if(G.ph==='rev'){const c={};os.forEach(([,k])=>c[k]=0);players().forEach(p=>{const a=p.a[G.q];if(a!=null&&a in c)c[a]++});const mx=Math.max(1,...Object.values(c));
    app.innerHTML=hud(tagQ,`<button class="btn sm" id="brd">Ver placar ▸</button>`)+`<div class="qwrap"><div class="qcard" style="font-size:clamp(20px,2.4vw,34px);animation:none">${esc(q.q)}</div><div class="chart">${os.map(([,k])=>`<div class="colm ${k===q.c?'':'no'}"><span class="cv">${k===q.c?'✔ ':''}${c[k]}</span><i class="c${k}" style="--h:${4+c[k]/mx*82}%">${SH[k]}</i></div>`).join('')}</div>${q.e?`<div class="expbar">💡 ${esc(q.e)}</div>`:''}${tiles('sm',1)}</div>`;if(changed)confetti(50);return}
-  if(G.ph==='board'){const r=ranking().slice(0,5);app.innerHTML=hud(`<span class="tag">${G.q+1} de ${Q.length}</span>`,`<button class="btn sm" id="next">${G.q+1<Q.length?'Próxima pergunta ▸':'Ver o pódio ▸'}</button>`)+`<div class="board"><h1>Placar</h1><div class="rows">${r.map((x,i)=>`<div class="rowp" style="animation-delay:${i*.1}s"><span class="pos">${i+1}º</span><span class="nm">${avi(x.av)}${esc(x.name)}</span><span class="sc" data-to="${x.s}" data-from="${x.s-(x.p[G.q]||0)}">${x.s-(x.p[G.q]||0)}</span></div>`).join('')||'<div class="empty">Ninguém jogou ainda</div>'}</div></div>`;
+  if(G.ph==='board'){const all=ranking(),prevPos={};all.slice().sort((a,b)=>(b.s-(b.p[G.q]||0))-(a.s-(a.p[G.q]||0))).forEach((x,i)=>prevPos[x.id]=i);const r=all.slice(0,5);app.innerHTML=hud(`<span class="tag">${G.q+1} de ${Q.length}</span>`,`<button class="btn sm" id="next">${G.q+1<Q.length?'Próxima pergunta ▸':'Ver o pódio ▸'}</button>`)+`<div class="board"><h1>Placar</h1><div class="rows">${r.map((x,i)=>`<div class="rowp" style="animation-delay:${i*.1}s"><span class="pos">${i+1}º</span><span class="nm">${avi(x.av)}${esc(x.name)}${G.q>0&&prevPos[x.id]>i?`<em class="up">▲ ${prevPos[x.id]-i}</em>`:''}${x.st>=3?`<em class="fire">🔥 ${x.st}</em>`:''}</span><span class="sc" data-to="${x.s}" data-from="${x.s-(x.p[G.q]||0)}">${x.s-(x.p[G.q]||0)}</span></div>`).join('')||'<div class="empty">Ninguém jogou ainda</div>'}</div></div>`;
    document.querySelectorAll('.sc').forEach((el,i)=>setTimeout(()=>countUp(el,+el.dataset.to),500+i*100))}
  }
  function prep(){
@@ -214,8 +215,7 @@ ${q.o.map((o,k)=>`<div class="eo c${k}">${SH[k]}<input type="text" data-f="o${k}
   if(b.id==='open'){if(!Q.length)return toast('Crie pelo menos uma pergunta');screen='game';sfx('whoosh');startPeer();if(!musicOn)setMusic(true);go({ph:'lobby',q:-1,t:0});return}
   if(b.id==='back'){screen='prep';return draw(true)}
   if(b.id==='go'){if(!players().length)return toast('Espere pelo menos uma pessoa entrar');go({ph:'q',q:0,t:Date.now()+5200})}
-  if(b.id==='rev')go({...G,ph:'rev'});
-  if(b.id==='brd')go({...G,ph:'board'});
+   if(b.id==='brd')go({...G,ph:'board'});
   if(b.id==='next')go(G.q+1<Q.length?{ph:'q',q:G.q+1,t:Date.now()+4200}:{ph:'end',q:G.q,t:0});
   if(b.id==='reset'){Object.values(P).forEach(p=>{p.a={};p.p={};p.st=0});go({ph:'lobby',q:-1,t:0})}
  });
@@ -256,7 +256,7 @@ else{
    if(pre){app.innerHTML=`<div class="pj"><div class="tag">PERGUNTA <b>${S.q+1}/${S.total}</b></div><p class="ptitle">${esc(S.title)}</p><div class="cd"><b id="pcd">${Math.ceil((S.wait-(Date.now()-recvAt))/1000)}</b></div></div>`+rxBar();clearTimeout(preT);preT=setTimeout(()=>draw(),S.wait-(Date.now()-recvAt)+30);return}
    if(S.mine!=null){app.innerHTML=`<div class="pj"><div class="spin"></div><h1 style="font-size:28px">Resposta enviada!</h1><p>Será que você acertou?</p></div>`+rxBar();return}
    app.innerHTML=`<div class="hud"><span class="tag">${S.q+1}/${S.total}</span><span class="tag" id="tm"></span></div><p class="ptitle">${esc(S.title)}</p><div class="ptiles">${S.opts.map(k=>`<button class="c${k}" data-k="${k}" aria-label="Opção ${k+1}">${SH[k]}</button>`).join('')}</div>`;return}
-  if(S.ph==='rev'){app.innerHTML=`<div class="full ${S.ok?'ok':'bad'}"><h1>${S.mine==null?'TEMPO ESGOTADO!':S.ok?'CORRETO!':'ERROU!'}</h1><div class="pts">+${S.pts}</div>${S.st>1?`<div class="streak">🔥 SEQUÊNCIA DE ${S.st}!</div>`:''}<p>A resposta era: ${esc(S.answer)}</p></div>`+rxBar();if(changed){audio();sfx(S.ok?'ok':'bad');if(S.ok)confetti(80)}return}
+  if(S.ph==='rev'){app.innerHTML=`<div class="full ${S.ok?'ok':'bad'}"><h1>${S.mine==null?'TEMPO ESGOTADO!':S.ok?'CORRETO!':'ERROU!'}</h1><div class="pts">+${S.pts}</div>${S.st>1?`<div class="streak">🔥 SEQUÊNCIA DE ${S.st}!</div>`:''}<p>A resposta era: ${esc(S.answer)}</p><div class="rank">${S.pos===1?'🥇 Você está em 1º lugar!':`Você está em ${S.pos}º lugar${S.behind!=null?`, ${S.behind} pts atrás de ${esc(S.ahead)}`:''}`}</div></div>`+rxBar();if(changed){audio();sfx(S.ok?'ok':'bad');if(S.ok)confetti(80)}return}
   if(S.ph==='board'){app.innerHTML=`<div class="pj"><div class="bigav">${esc(S.av)}</div><h1>${S.pos}º lugar</h1><div class="tag"><b>${S.score} PTS</b></div><p>Olhe o placar na tela!</p></div>`+rxBar()}
  }
  setInterval(()=>{const pc=document.getElementById('pcd');if(pc&&S)pc.textContent=Math.max(1,Math.ceil((S.wait-(Date.now()-recvAt))/1000));const tm=document.getElementById('tm');if(tm&&S){const el=Date.now()-recvAt-(S.wait||0);tm.textContent=Math.max(0,Math.ceil(S.left-Math.max(0,el)/1000))}},250);
