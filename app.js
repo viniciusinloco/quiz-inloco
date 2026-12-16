@@ -11,10 +11,12 @@ const DEF=[
 {q:"O que é o Mouse hole?",o:["Um furo no piso onde o próximo tubo fica esperando","Um vazamento pequeno","O esconderijo de comida do turno da noite","Um defeito na solda"],c:0,e:"O próximo tubo espera ali a vez de entrar no poço. Agiliza a conexão."},
 {q:"O que significa Spud in?",o:["O lanche da madrugada","O momento em que a broca começa a perfurar o poço","A troca de turma","O fim da perfuração"],c:1,e:"É o marco zero do poço. Muita sonda comemora a data."}
 ];
-const AVS=["🐷","🐵","🐶","🐟","🦀","🐙","🦈","🐳","🦭","🐸","🦊","🐻"];
+const AVS=["🐷","🐵","🐶","🐟","🦀","🐙","🦈","🐳","🦭","🐸","🦊","🐻","🐯","🦁","🐼","🐨","🐧","🦉","🐢","🦄","🐰","🐮","🦒","🐝"];
 const NICKS=["Torrista Voador","Peixe Perdido","Sondador Raiz","Porquinho do Duto","Rei da Lama","Macaco da Torre","Kick Controlado","Broca Afiada","Rato do Mouse Hole","Capitão Zero Blowout","Roughneck Gourmet","Rainha da Planilha"];
 const SH=['<svg viewBox="0 0 40 40"><path d="M20 4 37 35H3z" fill="#fff"/></svg>','<svg viewBox="0 0 40 40"><path d="M20 2 38 20 20 38 2 20z" fill="#fff"/></svg>','<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" fill="#fff"/></svg>','<svg viewBox="0 0 40 40"><rect x="4" y="4" width="32" height="32" fill="#fff"/></svg>'];
 const RX=['❤️','👏','😂','🔥','😮','🎉'];
+const INTRO=4500,CDN=5000;
+const phaseOf=(q,rem)=>rem<=0?'ans':(q===0&&rem>INTRO?'cd':'intro');
 const SEC=20,PFX='inloco-quiz-';
 const app=document.getElementById('app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -106,6 +108,7 @@ if(isHost){
  const hud=(l,r='')=>`<div class="hud"><div class="r">${LOGO}${l}</div><div class="r">${r}<button class="btn ghost sm" id="mus">${musicOn?'🔊 Música':'🔈 Música'}</button></div></div>`;
 
  function floatRx(e,name){if(screen!=='game')return;const d=document.createElement('div');d.className='rx';d.style.left=(6+Math.random()*88)+'%';d.style.setProperty('--sw',(Math.random()*60-30)+'px');d.innerHTML=`<span>${esc(e)}</span><small>${esc(name)}</small>`;document.body.appendChild(d);setTimeout(()=>d.remove(),4200);if(ac)tone(mf(84+Math.floor(Math.random()*5)),ac.currentTime,.08,'sine',.05)}
+ const conns=new Set();const taken=()=>players().map(p=>p.av);const bcastTaken=()=>{const l=taken();conns.forEach(c=>{try{c.open&&c.send({t:'taken',l})}catch(e){}})};
  function startPeer(){
   if(peer)return;
   peer=new Peer(PFX+pin);
@@ -113,11 +116,12 @@ if(isHost){
   peer.on('error',e=>{if(e.type==='unavailable-id'){peer.destroy();peer=null;ls.set('quiz-pin',null);toast('Gerando um novo PIN…');setTimeout(()=>location.reload(),1200)}else{peerOk=false;patch();setTimeout(()=>{if(peer&&peer.disconnected)peer.reconnect()},2000)}});
   peer.on('disconnected',()=>{peerOk=false;patch();setTimeout(()=>peer&&peer.reconnect(),1500)});
   peer.on('connection',c=>{
-   c.on('open',()=>{try{c.send({t:'info',title:NM.t,sub:NM.s})}catch(e){}});
+   c.on('open',()=>{conns.add(c);try{c.send({t:'info',title:NM.t,sub:NM.s});c.send({t:'taken',l:taken()})}catch(e){}});
+   c.on('close',()=>conns.delete(c));
    c.on('data',m=>{
     if(!m||typeof m!=='object')return;
-    if(m.t==='join'){const id=String(m.pid).slice(0,40);const name=String(m.name||'').trim().slice(0,24)||'Sem nome';const isNew=!P[id];
-     P[id]=Object.assign(P[id]||{a:{},p:{},st:0},{id,name,av:AVS.includes(m.av)?m.av:'🐷',conn:c});c.pid=id;send(id);if(isNew&&screen==='game'&&G.ph==='lobby')sfx('join');draw()}
+    if(m.t==='join'){const id=String(m.pid).slice(0,40);const name=String(m.name||'').trim().slice(0,24)||'Sem nome';const isNew=!P[id];const want=AVS.includes(m.av)?m.av:'🐷';const owner=players().find(p=>p.av===want&&p.id!==id);if(owner&&AVS.some(a=>!taken().includes(a))){try{c.send({t:'avtaken',l:taken()})}catch(e){}return}
+     P[id]=Object.assign(P[id]||{a:{},p:{},st:0},{id,name,av:AVS.includes(m.av)?m.av:'🐷',conn:c});c.pid=id;send(id);bcastTaken();if(isNew&&screen==='game'&&G.ph==='lobby')sfx('join');draw()}
     if(m.t==='rx'&&c.pid&&P[c.pid]&&RX.includes(m.e)){const p=P[c.pid],n=Date.now();if(n-(p.rxT||0)>350){p.rxT=n;floatRx(m.e,p.name)}return}
     if(m.t==='ans'&&c.pid&&P[c.pid]&&G.ph==='q'&&m.q===G.q&&Date.now()>=G.t&&P[c.pid].a[G.q]==null){
      const k=+m.k,q=Q[G.q],el=Date.now()-G.t,p=P[c.pid];p.a[G.q]=k;
@@ -140,11 +144,11 @@ if(isHost){
   if(n.ph==='rev'){stopAll();sfx('gong');setTimeout(()=>{sfx('rev');playMusic('lobby');duck(.35)},700);flash()}
   draw(true);sendAll();
   clearTimeout(preTimer);
-  if(n.ph==='q'){const pre=G.t-Date.now();for(let i=Math.ceil(pre/1000);i>=1;i--)setTimeout(()=>{if(G===n)sfx('beep')},pre-i*1000);preTimer=setTimeout(()=>{if(G!==n)return;sfx('go');const w=document.querySelector('.qwrap');if(w)w.classList.remove('pre');document.querySelectorAll('.prebar,.prelbl,.cdwrap').forEach(e=>e.remove());sendAll()},Math.max(0,G.t-Date.now()))}
+  if(n.ph==='q'){const pre=G.t-Date.now();if(n.q===0){for(let i=5;i>=1;i--)setTimeout(()=>{if(G===n)sfx('beep')},pre-INTRO-i*1000)}setTimeout(()=>{if(G===n){sfx('whoosh');draw(true);sendAll()}},Math.max(0,pre-INTRO));preTimer=setTimeout(()=>{if(G!==n)return;sfx('go');draw(true);sendAll()},Math.max(0,pre))}
  }
 
  function draw(force){
-  const key=screen+'|'+G.ph+'|'+G.q+'|'+(G.ph==='rev'?answered():'');
+  const key=screen+'|'+G.ph+'|'+G.q+'|'+(G.ph==='rev'?answered():G.ph==='q'?phaseOf(G.q,G.t-Date.now()):'');
   if(key===last&&!force){patch();return}const changed=last.split('|').slice(0,3).join()!==key.split('|').slice(0,3).join();last=key;
   document.body.classList.toggle('game',screen!=='boot'&&screen!=='intro');
   if(screen==='boot'){app.innerHTML=`<div class="boot"><button id="boot">▶ Iniciar</button></div>`;return}
@@ -159,7 +163,10 @@ if(isHost){
   const os=opts(q);
   const tiles=(cls='',mark)=>`<div class="tiles ${cls}">${os.map(([t,k])=>`<div class="tile c${k} ${mark?(k===q.c?'win':'dim'):''}">${SH[k]}<span>${esc(t)}</span></div>`).join('')}</div>`;
   const tagQ=`<span class="tag">${G.q+1} de ${Q.length}</span>`;
-  if(G.ph==='q'){const pre=Date.now()<G.t;app.innerHTML=hud(tagQ)+`<div class="qwrap ${pre?'pre':''}"><div class="qcard">${esc(q.q)}</div>${pre?`<div class="cdwrap"><div class="prelbl">${G.q===0?'Vai começar!':'Prepare-se!'}</div><div class="cd"><b id="cdn">${Math.ceil((G.t-Date.now())/1000)}</b></div></div><div class="prebar"><i style="animation-duration:${G.t-Date.now()}ms"></i></div>`:''}<div class="mid"><div class="ring" id="ring"><b id="tm">${SEC}</b></div><div class="logo-mid"><img src="logo-inloco.svg" alt=""></div><div class="answ"><b id="cnt">0</b>respostas</div></div>${tiles()}</div>`;return patch()}
+  if(G.ph==='q'){const rem=G.t-Date.now(),ph=phaseOf(G.q,rem);
+   if(ph==='cd'){app.innerHTML=hud(`<span class="tag">${esc(NM.t)}</span>`)+`<div class="startcd"><h1>Vai começar!</h1><div class="cd big"><b id="cdn">${Math.ceil((rem-INTRO)/1000)}</b></div><div class="sub">${Q.length} perguntas · ${players().length} ${players().length===1?'jogador':'jogadores'}</div></div>`;return}
+   if(ph==='intro'){app.innerHTML=hud(tagQ)+`<div class="qintro"><span class="tag">Pergunta ${G.q+1} de ${Q.length}</span><h1 class="qbig">${esc(q.q)}</h1><div class="prebar"><i style="animation-duration:${rem}ms"></i></div></div>`;return}
+   app.innerHTML=hud(tagQ)+`<div class="qwrap"><div class="qcard">${esc(q.q)}</div><div class="mid"><div class="ring" id="ring"><b id="tm">${SEC}</b></div><div class="logo-mid"><img src="logo-inloco.svg" alt=""></div><div class="answ"><b id="cnt">0</b>respostas</div></div>${tiles()}</div>`;return patch()}
   if(G.ph==='rev'){const c={};os.forEach(([,k])=>c[k]=0);players().forEach(p=>{const a=p.a[G.q];if(a!=null&&a in c)c[a]++});const mx=Math.max(1,...Object.values(c));
    app.innerHTML=hud(tagQ,`<button class="btn sm" id="brd">Ver placar ▸</button>`)+`<div class="qwrap"><div class="qcard" style="font-size:clamp(20px,2.4vw,34px);animation:none">${esc(q.q)}</div><div class="chart">${os.map(([,k])=>`<div class="colm ${k===q.c?'':'no'}"><span class="cv">${k===q.c?'✔ ':''}${c[k]}</span><i class="c${k}" style="--h:${4+c[k]/mx*82}%">${SH[k]}</i></div>`).join('')}</div>${q.e?`<div class="expbar">💡 ${esc(q.e)}</div>`:''}${tiles('sm',1)}</div>`;if(changed)confetti(50);return}
   if(G.ph==='board'){const all=ranking(),prevPos={};all.slice().sort((a,b)=>(b.s-(b.p[G.q]||0))-(a.s-(a.p[G.q]||0))).forEach((x,i)=>prevPos[x.id]=i);const r=all.slice(0,5);app.innerHTML=hud(`<span class="tag">${G.q+1} de ${Q.length}</span>`,`<button class="btn sm" id="next">${G.q+1<Q.length?'Próxima pergunta ▸':'Ver o pódio ▸'}</button>`)+`<div class="board"><h1>Placar</h1><div class="rows">${r.map((x,i)=>`<div class="rowp" style="animation-delay:${i*.1}s"><span class="pos">${i+1}º</span><span class="nm">${avi(x.av)}${esc(x.name)}${G.q>0&&prevPos[x.id]>i?`<em class="up">▲ ${prevPos[x.id]-i}</em>`:''}${x.st>=3?`<em class="fire">🔥 ${x.st}</em>`:''}</span><span class="sc" data-to="${x.s}" data-from="${x.s-(x.p[G.q]||0)}">${x.s-(x.p[G.q]||0)}</span></div>`).join('')||'<div class="empty">Ninguém jogou ainda</div>'}</div></div>`;
@@ -189,7 +196,7 @@ ${q.o.map((o,k)=>`<div class="eo c${k}">${SH[k]}<input type="text" data-f="o${k}
  }
  let lastLeft=-1;
  let lastCd=-1;
- setInterval(()=>{if(screen==='game'&&G.ph==='q'&&Date.now()<G.t){const n=Math.ceil((G.t-Date.now())/1000),el=document.getElementById('cdn');if(el&&n!==lastCd){lastCd=n;el.textContent=n;el.parentNode.classList.remove('tick');void el.parentNode.offsetWidth;el.parentNode.classList.add('tick')}return}
+ setInterval(()=>{if(screen==='game'&&G.ph==='q'&&Date.now()<G.t){const n=Math.ceil((G.t-Date.now()-INTRO)/1000),el=document.getElementById('cdn');if(el&&n!==lastCd){lastCd=n;el.textContent=n;el.parentNode.classList.remove('tick');void el.parentNode.offsetWidth;el.parentNode.classList.add('tick')}return}
   if(screen!=='game'||G.ph!=='q'||Date.now()<G.t)return;const l=left(),tm=document.getElementById('tm'),rg=document.getElementById('ring');
   if(tm)tm.textContent=l;if(rg){rg.style.setProperty('--p',(l/SEC*100)+'%');rg.classList.toggle('hot',l<=5)}
   if(l!==lastLeft&&l<=5&&l>0)sfx('tick');lastLeft=l;
@@ -201,7 +208,7 @@ ${q.o.map((o,k)=>`<div class="eo c${k}">${SH[k]}<input type="text" data-f="o${k}
  document.addEventListener('keydown',e=>{if(screen==='intro'&&(e.key===' '||e.key==='Enter')){e.preventDefault();toPrep()}});
  app.addEventListener('click',e=>{
   if(screen==='intro'){if(!e.target.closest('button'))toPrep();return}
-  const ch=e.target.closest('.pl');if(ch){const p=P[ch.dataset.id];if(p){try{p.conn.send({t:'kick'})}catch(x){}delete P[ch.dataset.id];draw(true)}return}
+  const ch=e.target.closest('.pl');if(ch){const p=P[ch.dataset.id];if(p){try{p.conn.send({t:'kick'})}catch(x){}delete P[ch.dataset.id];bcastTaken();draw(true)}return}
   const b=e.target.closest('button');if(!b)return;audio();
   if(b.id==='boot')return intro();
   if(b.id==='mus')return setMusic(!musicOn);
@@ -214,9 +221,9 @@ ${q.o.map((o,k)=>`<div class="eo c${k}">${SH[k]}<input type="text" data-f="o${k}
   if(b.dataset.up!=null){const i=+b.dataset.up;if(i>0){[Q[i-1],Q[i]]=[Q[i],Q[i-1]];saveQ();draw(true)}return}
   if(b.id==='open'){if(!Q.length)return toast('Crie pelo menos uma pergunta');screen='game';sfx('whoosh');startPeer();if(!musicOn)setMusic(true);go({ph:'lobby',q:-1,t:0});return}
   if(b.id==='back'){screen='prep';return draw(true)}
-  if(b.id==='go'){if(!players().length)return toast('Espere pelo menos uma pessoa entrar');go({ph:'q',q:0,t:Date.now()+5200})}
+  if(b.id==='go'){if(!players().length)return toast('Espere pelo menos uma pessoa entrar');go({ph:'q',q:0,t:Date.now()+INTRO+CDN})}
    if(b.id==='brd')go({...G,ph:'board'});
-  if(b.id==='next')go(G.q+1<Q.length?{ph:'q',q:G.q+1,t:Date.now()+4200}:{ph:'end',q:G.q,t:0});
+  if(b.id==='next')go(G.q+1<Q.length?{ph:'q',q:G.q+1,t:Date.now()+INTRO}:{ph:'end',q:G.q,t:0});
   if(b.id==='reset'){Object.values(P).forEach(p=>{p.a={};p.p={};p.st=0});go({ph:'lobby',q:-1,t:0})}
  });
  app.addEventListener('input',e=>{const el=e.target;if(el.id==='nt'||el.id==='ns'){NM[el.id==='nt'?'t':'s']=el.value.trim();if(!NM.t)NM.t='Quiz';ls.set('quiz-titulo',NM);return}const box=el.closest('.eq');if(!box)return;const q=Q[+box.dataset.i],f=el.dataset.f;
@@ -229,7 +236,7 @@ ${q.o.map((o,k)=>`<div class="eo c${k}">${SH[k]}<input type="text" data-f="o${k}
 // =============== JOGADOR ===============
 else{
  document.body.classList.add('player','game');
- let GT={t:'Quiz',s:''};
+ let GT={t:'Quiz',s:''},TK=[];
  let pid=ls.get('quiz-pid',null);if(!pid){pid=Math.random().toString(36).slice(2,12);ls.set('quiz-pid',pid)}
  let name=ls.get('quiz-nome',''),av=ls.get('quiz-av',AVS[Math.floor(Math.random()*AVS.length)]),joined=false,S=null,conn=null,peer=null,recvAt=0,last='',status='Conectando à sala…',retry=null;
  function connect(){
@@ -237,7 +244,7 @@ else{
   peer=new Peer();
   peer.on('open',()=>{conn=peer.connect(PFX+room,{reliable:true});
    conn.on('open',()=>{status='';if(joined)conn.send({t:'join',pid,name,av});draw(true)});
-   conn.on('data',m=>{if(m.t==='info'){GT={t:String(m.title||'Quiz').slice(0,40),s:String(m.sub||'').slice(0,50)};last='';draw(true);return}if(m.t==='kick'){joined=false;S=null;status='Você foi removido da sala. Pode entrar de novo.';return draw(true)}if(m.t==='st'){S=m;recvAt=Date.now();draw()}});
+   conn.on('data',m=>{if(m.t==='taken'||m.t==='avtaken'){TK=Array.isArray(m.l)?m.l:[];if(m.t==='avtaken'){joined=false;status='Esse bichinho acabou de ser escolhido. Escolha outro!'}if(!joined){const i=document.getElementById('nm');if(i)name=i.value;if(TK.includes(av)){const f=AVS.find(a=>!TK.includes(a));if(f)av=f}last='';draw(true)}return}if(m.t==='info'){GT={t:String(m.title||'Quiz').slice(0,40),s:String(m.sub||'').slice(0,50)};last='';draw(true);return}if(m.t==='kick'){joined=false;S=null;status='Você foi removido da sala. Pode entrar de novo.';return draw(true)}if(m.t==='st'){S=m;recvAt=Date.now();draw()}});
    conn.on('close',()=>{status='Conexão perdida, reconectando…';draw(true);retry=setTimeout(connect,2000)});
   });
   peer.on('error',e=>{status=e.type==='peer-unavailable'?'Sala não encontrada. Confira se o apresentador já abriu a sala.':'Problema de conexão, tentando de novo…';draw(true);retry=setTimeout(connect,3000)});
@@ -245,21 +252,21 @@ else{
  let preT=null,lastRx=0;
  const rxBar=()=>`<div class="rxbar">${RX.map(e=>`<button data-rx="${e}" aria-label="Reagir ${e}">${e}</button>`).join('')}</div>`;
  function draw(force){
-  const pre=S&&S.ph==='q'&&S.wait>0&&Date.now()-recvAt<S.wait;
-  const key=[joined,status,S&&S.ph,S&&S.q,S&&S.mine!=null,pre].join('|');
+  const prem=S&&S.ph==='q'?S.wait-(Date.now()-recvAt):0,pre=prem>0,pph=S&&S.ph==='q'?phaseOf(S.q,prem):'';
+  const key=[joined,status,S&&S.ph,S&&S.q,S&&S.mine!=null,pph].join('|');
   if(key===last&&!force)return;const changed=!last||last.split('|').slice(2,4).join()!==key.split('|').slice(2,4).join();last=key;
-  if(!joined){app.innerHTML=`<div class="pj"><img src="logo-inloco.svg" alt="inLoco"><h1>${esc(GT.t)}</h1>${status?`<div class="tag">${esc(status)}</div>`:''}<p style="margin:0">Escolha seu bichinho</p><div class="avs">${AVS.map(a=>`<button type="button" data-av="${a}" class="${a===av?'on':''}">${a}</button>`).join('')}</div><form id="f" class="pj" style="padding:0;gap:14px;width:100%"><div class="namerow"><input id="nm" maxlength="24" value="${esc(name)}" placeholder="Seu apelido" autocomplete="off" required><button type="button" id="dice" aria-label="Sugerir apelido">🎲</button></div><button class="btn big">Entrar no jogo</button></form></div>`;return}
+  if(!joined){app.innerHTML=`<div class="pj"><img src="logo-inloco.svg" alt="inLoco"><h1>${esc(GT.t)}</h1>${status?`<div class="tag">${esc(status)}</div>`:''}<p style="margin:0">Escolha seu bichinho</p><div class="avs">${AVS.map(a=>`<button type="button" data-av="${a}" class="${a===av?'on':''}" ${TK.includes(a)?'disabled':''}>${a}</button>`).join('')}</div><form id="f" class="pj" style="padding:0;gap:14px;width:100%"><div class="namerow"><input id="nm" maxlength="24" value="${esc(name)}" placeholder="Seu apelido" autocomplete="off" required><button type="button" id="dice" aria-label="Sugerir apelido">🎲</button></div><button class="btn big">Entrar no jogo</button></form></div>`;return}
   if(status||!S){app.innerHTML=`<div class="pj"><div class="spin"></div><h1 style="font-size:24px">${esc(status||'Entrando…')}</h1></div>`;return}
   if(S.ph==='lobby'){app.innerHTML=`<div class="pj"><div class="bigav">${esc(S.av)}</div><h1>Você está dentro!</h1><div class="tag"><b>${esc(S.name)}</b></div><p>Procure seu nome na tela. O jogo já vai começar.</p></div>`+rxBar();return}
   if(S.ph==='end'){app.innerHTML=`<div class="pj"><div class="bigav">${esc(S.av)}</div><h1>${S.pos===1?'CAMPEÃO!':S.pos<=3?'NO PÓDIO!':'FIM DE JOGO'}</h1><div class="tag">${S.pos}º LUGAR · <b>${S.score} PTS</b></div></div>`+rxBar();if(changed&&S.pos<=3){audio();sfx('win');confetti(150)}return}
   if(S.ph==='q'){
-   if(pre){app.innerHTML=`<div class="pj"><h1>${S.q===0?'Vai começar!':'Prepare-se!'}</h1><div class="tag">Pergunta ${S.q+1} de ${S.total}</div><div class="cd"><b id="pcd">${Math.ceil((S.wait-(Date.now()-recvAt))/1000)}</b></div></div>`+rxBar();clearTimeout(preT);preT=setTimeout(()=>draw(),S.wait-(Date.now()-recvAt)+30);return}
+   if(pre){app.innerHTML=pph==='cd'?`<div class="pj"><h1>Vai começar!</h1><div class="cd big"><b id="pcd">${Math.ceil((prem-INTRO)/1000)}</b></div></div>`+rxBar():`<div class="pj"><div class="tag">Pergunta ${S.q+1} de ${S.total}</div><h1>Prepare-se!</h1><div class="spin"></div><p>Olhe a pergunta na tela</p></div>`+rxBar();return}
    if(S.mine!=null){app.innerHTML=`<div class="pj"><div class="spin"></div><h1 style="font-size:28px">Resposta enviada!</h1><p>Será que você acertou?</p></div>`+rxBar();return}
    app.innerHTML=`<div class="hud"><span class="tag">${S.q+1}/${S.total}</span><span class="tag" id="tm"></span></div><div class="ptiles">${S.opts.map(k=>`<button class="c${k}" data-k="${k}" aria-label="Opção ${k+1}">${SH[k]}</button>`).join('')}</div>`;return}
   if(S.ph==='rev'){app.innerHTML=`<div class="full ${S.ok?'ok':'bad'}"><h1>${S.mine==null?'TEMPO ESGOTADO!':S.ok?'CORRETO!':'ERROU!'}</h1><div class="pts">+${S.pts}</div>${S.st>1?`<div class="streak">🔥 SEQUÊNCIA DE ${S.st}!</div>`:''}<p>A resposta era: ${esc(S.answer)}</p><div class="rank">${S.pos===1?'🥇 Você está em 1º lugar!':`Você está em ${S.pos}º lugar${S.behind!=null?`, ${S.behind} pts atrás de ${esc(S.ahead)}`:''}`}</div></div>`+rxBar();if(changed){audio();sfx(S.ok?'ok':'bad');if(S.ok)confetti(80)}return}
   if(S.ph==='board'){app.innerHTML=`<div class="pj"><div class="bigav">${esc(S.av)}</div><h1>${S.pos}º lugar</h1><div class="tag"><b>${S.score} PTS</b></div><p>Olhe o placar na tela!</p></div>`+rxBar()}
  }
- setInterval(()=>{const pc=document.getElementById('pcd');if(pc&&S)pc.textContent=Math.max(1,Math.ceil((S.wait-(Date.now()-recvAt))/1000));const tm=document.getElementById('tm');if(tm&&S){const el=Date.now()-recvAt-(S.wait||0);tm.textContent=Math.max(0,Math.ceil(S.left-Math.max(0,el)/1000))}},250);
+ setInterval(()=>{if(S&&S.ph==='q')draw();const pc=document.getElementById('pcd');if(pc&&S)pc.textContent=Math.max(1,Math.ceil((S.wait-(Date.now()-recvAt)-INTRO)/1000));const tm=document.getElementById('tm');if(tm&&S){const el=Date.now()-recvAt-(S.wait||0);tm.textContent=Math.max(0,Math.ceil(S.left-Math.max(0,el)/1000))}},250);
  app.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;audio();
   if(b.dataset.rx){const n=Date.now();if(n-lastRx<350||!conn||!conn.open)return;lastRx=n;conn.send({t:'rx',e:b.dataset.rx});b.classList.remove('hit');void b.offsetWidth;b.classList.add('hit');return}
   if(b.dataset.av){av=b.dataset.av;document.querySelectorAll('.avs button').forEach(x=>x.classList.toggle('on',x===b));return}

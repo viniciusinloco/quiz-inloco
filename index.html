@@ -194,6 +194,13 @@ body.player #app{height:auto;min-height:100dvh}
 .cv{font:900 clamp(22px,3vh,30px) var(--hd)}
 .expbar{flex:none;background:#fff;color:var(--ink);border-radius:6px;padding:12px 18px;font-weight:700;font-size:clamp(15px,1.4vw,19px);animation:rise2 .4s .5s both}
 .tile.dim::after{content:"✖";margin-left:auto;font-size:1.2em}
+.startcd,.qintro{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(16px,3vh,32px);text-align:center;min-height:0}
+.startcd h1{font-size:clamp(34px,4vw,60px);animation:slam .5s both}
+.startcd .sub{font-weight:800;opacity:.8;font-size:18px}
+.cd.big{width:clamp(200px,34vh,320px)}
+.cd.big b{font-size:clamp(80px,14vh,140px)}
+.qbig{font-size:clamp(36px,4.6vw,72px);line-height:1.15;max-width:1100px;animation:slam .5s both;text-shadow:0 4px 0 rgba(0,0,0,.2)}
+.qintro .prebar{width:min(900px,80%)}
 /* reações */
 .rx{position:fixed;bottom:-60px;z-index:26;display:flex;flex-direction:column;align-items:center;pointer-events:none;animation:rxup 4s cubic-bezier(.3,.6,.4,1) forwards}
 .rx span{font-size:clamp(40px,5vh,60px);line-height:1;animation:rxsw 1.2s ease-in-out infinite alternate}
@@ -211,6 +218,7 @@ body.player #app{height:auto;min-height:100dvh}
 .pj h1{font-size:32px}
 .avs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;width:min(400px,100%)}
 .avs button{font-size:28px;aspect-ratio:1;border-radius:8px;background:rgba(0,0,0,.22)}
+.avs button:disabled{opacity:.18;cursor:not-allowed}
 .avs button.on{background:#fff;box-shadow:0 0 0 3px #fff}
 .namerow{display:flex;gap:8px;width:min(400px,100%)}
 .namerow input{flex:1;font:800 18px var(--hd);padding:14px;border-radius:6px;border:0;background:#fff;color:var(--ink);text-align:center}
